@@ -1,3 +1,4 @@
+import { maskSensitive } from '../../core/utils/sensitive-data';
 import {
   Injectable,
   Inject,
@@ -524,7 +525,7 @@ export class StatementImportService {
       workspaceId,
       bankAccountId: resolvedAccountId,
       fileHash,
-      filename: filename ?? null,
+      filename: maskSensitive(filename ?? null),
       imported: newTransactions.length,
       duplicates,
       total: parsed.length,

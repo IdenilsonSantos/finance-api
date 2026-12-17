@@ -25,7 +25,8 @@
     "seed:admin": "ts-node -r tsconfig-paths/register src/db/seed-admin.ts",
     "backfill:opening-balances": "ts-node -r tsconfig-paths/register src/scripts/backfill-opening-balances.ts",
     "convert:investment-movements": "ts-node -r tsconfig-paths/register src/scripts/convert-investment-movements.ts",
-    "recategorize:imported": "ts-node -r tsconfig-paths/register src/scripts/recategorize-imported.ts"
+    "recategorize:imported": "ts-node -r tsconfig-paths/register src/scripts/recategorize-imported.ts",
+    "mask:sensitive-data": "ts-node -r tsconfig-paths/register src/scripts/mask-sensitive-data.ts"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.0.2",
@@ -49,7 +50,7 @@
     "date-fns": "^4.1.0",
     "drizzle-kit": "^0.31.9",
     "drizzle-orm": "^0.45.1",
-    "nodemailer": "^8.0.4",
+    "nodemailer": "^10.6.7",
     "passport": "^0.7.0",
     "passport-jwt": "^4.0.1",
     "pdf-parse": "^2.4.5",

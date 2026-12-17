@@ -1,3 +1,4 @@
+import { maskSensitiveDeep } from '../core/utils/sensitive-data';
 import { Injectable, Inject } from '@nestjs/common';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { desc, eq, and, count } from 'drizzle-orm';
@@ -63,7 +64,7 @@ export class ActivityService {
         action: params.action,
         entityType: params.entityType,
         entityId: params.entityId,
-        metadata: params.metadata ?? {},
+        metadata: maskSensitiveDeep(params.metadata ?? {}),
       })
       .catch((err: unknown) => {
         console.error('[ActivityService] Failed to log activity:', err);

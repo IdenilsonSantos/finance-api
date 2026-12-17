@@ -153,15 +153,31 @@ export class MembersService {
     if (invite.expiresAt < new Date()) throw new BadRequestException('Convite expirado');
     if (invite.acceptedAt) throw new BadRequestException('Convite já foi aceito');
 
+    // O convite vale só para o e-mail convidado: um link repassado ou vazado
+    // não deve colocar outra conta dentro do workspace.
+    const [account] = await this.db
+      .select({ email: schema.user.email })
+      .from(schema.user)
+      .where(eq(schema.user.id, userId))
+      .limit(1);
+    if (!account || account.email.trim().toLowerCase() !== invite.invitedEmail.trim().toLowerCase()) {
+      throw new ForbiddenException(
+        'Este convite foi enviado para outro e-mail. Entre com a conta do e-mail convidado.',
+      );
+    }
+
     const alreadyMember = await this.memberRepository.findByWorkspaceAndUser(invite.workspaceId, userId);
     if (alreadyMember) throw new ConflictException('Você já é membro deste workspace');
 
     await this.db.transaction(async (trx) => {
+      // Marca primeiro, condicionado a ainda estar pendente: dois aceites
+      // simultâneos não criam membro duas vezes.
+      const marked = await this.inviteRepository.markAccepted(invite.id, trx);
+      if (!marked) throw new BadRequestException('Convite já foi aceito');
       await this.memberRepository.create(
         { workspaceId: invite.workspaceId, userId, role: invite.role as WorkspaceRole },
         trx,
       );
-      await this.inviteRepository.markAccepted(invite.id);
     });
   }
 

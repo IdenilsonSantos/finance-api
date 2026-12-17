@@ -1,3 +1,4 @@
+import { maskSensitive } from '../../core/utils/sensitive-data';
 import { Injectable, Inject, forwardRef } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { EmailService } from './email.service';
@@ -158,7 +159,7 @@ export class NotificationsService {
   ): Promise<void> {
     const [row] = await this.db
       .insert(schema.notification)
-      .values({ userId, type, title, body })
+      .values({ userId, type, title: maskSensitive(title), body: maskSensitive(body) })
       .returning();
 
     this.gateway.emitNewNotification(userId, row);

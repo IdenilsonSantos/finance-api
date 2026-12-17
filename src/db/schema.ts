@@ -19,6 +19,8 @@ export const refreshToken = pgTable('refreshToken', {
   tokenHash: text('tokenHash').notNull().unique(),
   expiresAt: timestamp('expiresAt').notNull(),
   revoked: boolean('revoked').notNull().default(false),
+  /** Quando foi revogado; distingue corrida entre abas de reuso de token roubado. */
+  revokedAt: timestamp('revokedAt'),
   createdAt: timestamp('createdAt').defaultNow().notNull(),
 });
 

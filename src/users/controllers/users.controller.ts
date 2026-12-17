@@ -1,4 +1,5 @@
-import { Controller, Patch, Body, UseGuards, Get } from '@nestjs/common';
+import { Controller, Patch, Body, UseGuards, Get, Req } from '@nestjs/common';
+import type { Request } from 'express';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { UsersService, UserWithoutPassword } from '../services/users.service';
 import { UpdateUserDto } from '../dto/update-user.dto';
@@ -33,7 +34,12 @@ export class UsersController {
   async updateMe(
     @GetUser() user: { userId: string },
     @Body() updateUserDto: UpdateUserDto,
+    @Req() req: Request,
   ): Promise<UserWithoutPassword> {
-    return this.usersService.update(user.userId, updateUserDto);
+    // Mantém a sessão atual ao trocar a senha; as demais são encerradas.
+    const currentRefreshToken = (req.cookies as Record<string, string> | undefined)?.[
+      'refresh_token'
+    ];
+    return this.usersService.update(user.userId, updateUserDto, currentRefreshToken);
   }
 }

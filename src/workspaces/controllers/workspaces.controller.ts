@@ -68,7 +68,11 @@ export class WorkspacesController {
   @ApiResponse({ status: 200, description: 'Workspace returned' })
   @ApiResponse({ status: 403, description: 'Not a member of this workspace' })
   @ApiResponse({ status: 404, description: 'Workspace not found' })
-  findOne(@WorkspaceId() workspaceId: string) {
+  findOne(
+    @WorkspaceId() workspaceId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    this.assertSameWorkspace(workspaceId, id);
     return this.workspacesService.findById(workspaceId);
   }
 
@@ -84,6 +88,7 @@ export class WorkspacesController {
     @Body() dto: UpdateWorkspaceDto,
     @WorkspaceMember() member: { role: string },
   ) {
+    this.assertSameWorkspace(workspaceId, id);
     if (member?.role === 'member') {
       throw new ForbiddenException('Apenas owner ou admin podem editar o workspace');
     }
@@ -114,7 +119,11 @@ export class WorkspacesController {
   @ApiOperation({ summary: 'List workspace members' })
   @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
   @ApiResponse({ status: 200, description: 'Members list returned' })
-  getMembers(@WorkspaceId() workspaceId: string) {
+  getMembers(
+    @WorkspaceId() workspaceId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    this.assertSameWorkspace(workspaceId, id);
     return this.membersService.getMembers(workspaceId);
   }
 
@@ -126,9 +135,11 @@ export class WorkspacesController {
   @ApiResponse({ status: 204, description: 'Invite sent' })
   inviteMember(
     @WorkspaceId() workspaceId: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @GetUser('userId') userId: string,
     @Body() dto: InviteMemberDto,
   ) {
+    this.assertSameWorkspace(workspaceId, id);
     return this.membersService.inviteMember(workspaceId, userId, dto.email, dto.role ?? 'member');
   }
 
@@ -141,9 +152,11 @@ export class WorkspacesController {
   @ApiResponse({ status: 204, description: 'Member removed' })
   removeMember(
     @WorkspaceId() workspaceId: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Param('memberId', ParseUUIDPipe) memberId: string,
     @GetUser('userId') userId: string,
   ) {
+    this.assertSameWorkspace(workspaceId, id);
     return this.membersService.removeMember(workspaceId, memberId, userId);
   }
 
@@ -156,10 +169,12 @@ export class WorkspacesController {
   @ApiResponse({ status: 204, description: 'Role updated' })
   updateMemberRole(
     @WorkspaceId() workspaceId: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Param('memberId', ParseUUIDPipe) memberId: string,
     @GetUser('userId') userId: string,
     @Body() dto: UpdateMemberRoleDto,
   ) {
+    this.assertSameWorkspace(workspaceId, id);
     return this.membersService.updateMemberRole(workspaceId, memberId, dto.role, userId);
   }
 
@@ -171,8 +186,10 @@ export class WorkspacesController {
   @ApiResponse({ status: 204, description: 'Left workspace' })
   leaveWorkspace(
     @WorkspaceId() workspaceId: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @GetUser('userId') userId: string,
   ) {
+    this.assertSameWorkspace(workspaceId, id);
     return this.membersService.leaveWorkspace(workspaceId, userId);
   }
 
@@ -190,12 +207,14 @@ export class WorkspacesController {
   @ApiResponse({ status: 200, description: 'Paginated activity log returned' })
   getActivity(
     @WorkspaceId() workspaceId: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Query('page') page?: string,
     @Query('limit') limit?: string,
     @Query('entityType') entityType?: string,
     @Query('userId') userId?: string,
     @Query('action') action?: string,
   ) {
+    this.assertSameWorkspace(workspaceId, id);
     return this.activityService.getActivity(workspaceId, {
       page: page ? Number(page) : undefined,
       limit: limit ? Number(limit) : undefined,
@@ -203,5 +222,16 @@ export class WorkspacesController {
       userId,
       action,
     });
+  }
+
+  /**
+   * O WorkspaceGuard valida a participação pelo header x-workspace-id. Rotas
+   * com :id precisam recusar um :id diferente; senão o membro de um workspace
+   * agiria sobre outro (IDOR).
+   */
+  private assertSameWorkspace(headerWorkspaceId: string, paramId: string): void {
+    if (headerWorkspaceId !== paramId) {
+      throw new ForbiddenException('Você não tem acesso a este workspace');
+    }
   }
 }

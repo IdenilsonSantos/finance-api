@@ -24,6 +24,7 @@ import { AdminAuthService } from '../services/admin-auth.service';
 import { AdminService } from '../services/admin.service';
 import { AdminLoginDto, AdminPaginationDto } from '../dto/admin.dto';
 import { AdminJwtAuthGuard } from '../guards/admin-jwt.guard';
+import { RateLimit, RateLimitGuard } from '../../core/guards/rate-limit.guard';
 
 @ApiTags('Admin')
 @Controller('admin')
@@ -36,6 +37,8 @@ export class AdminController {
   // ─── Auth (sem guard) ────────────────────────────────────────────────────
 
   @Post('auth/login')
+  @UseGuards(RateLimitGuard)
+  @RateLimit({ limit: 5, windowMs: 15 * 60_000, perEmail: true })
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Admin login — sets admin_token cookie' })
   @ApiResponse({ status: 200, description: 'Login successful' })
