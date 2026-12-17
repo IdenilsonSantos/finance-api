@@ -34,7 +34,6 @@ lerna-debug.log*
 !.vscode/extensions.json
 
 # Drizzle
-/drizzle
 
 # Environment variables
 .env
@@ -45,3 +44,5 @@ lerna-debug.log*
 # Claude
 .claude
 CLAUDE.md
+# Self-host
+backups/

@@ -1,3 +1,4 @@
+import { HealthController } from './health/health.controller';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
@@ -41,7 +42,7 @@ import { ReportsModule } from './reports/reports.module';
     DashboardModule,
     AdminModule,
   ],
-  controllers: [],
+  controllers: [HealthController],
   providers: [],
 })
 export class AppModule {}

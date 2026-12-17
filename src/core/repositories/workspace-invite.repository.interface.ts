@@ -14,6 +14,8 @@ export interface IWorkspaceInviteRepository {
   findByToken(token: string): Promise<WorkspaceInviteEntity | null>;
   findByWorkspace(workspaceId: string): Promise<WorkspaceInviteEntity[]>;
   findPendingByEmail(workspaceId: string, email: string): Promise<WorkspaceInviteEntity | null>;
+  /** Há convite não aceito e não vencido para este e-mail, em qualquer workspace? */
+  hasPendingForEmail(email: string): Promise<boolean>;
   /** Marca como aceito só se ainda estiver pendente; retorna se marcou. */
   markAccepted(id: string, trx?: any): Promise<boolean>;
   delete(id: string): Promise<void>;

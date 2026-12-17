@@ -1,6 +1,6 @@
 import { Injectable, Inject } from '@nestjs/common';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, gt, isNull, sql } from 'drizzle-orm';
 import { DRIZZLE } from '../../../../db/database.module';
 import * as schema from '../../../../db/schema';
 import { WorkspaceInviteEntity } from '../../../../core/entities/workspace-invite.entity';
@@ -46,6 +46,19 @@ export class DrizzleWorkspaceInviteRepository implements IWorkspaceInviteReposit
       ),
     });
     return result ? new WorkspaceInviteEntity(result) : null;
+  }
+
+  async hasPendingForEmail(email: string): Promise<boolean> {
+    const result = await this.db.query.workspaceInvite.findFirst({
+      columns: { id: true },
+      where: and(
+        // O convite guarda o e-mail como foi digitado; o aceite já compara sem caixa.
+        sql`lower(${schema.workspaceInvite.invitedEmail}) = lower(${email})`,
+        isNull(schema.workspaceInvite.acceptedAt),
+        gt(schema.workspaceInvite.expiresAt, new Date()),
+      ),
+    });
+    return !!result;
   }
 
   async markAccepted(id: string, trx?: any): Promise<boolean> {

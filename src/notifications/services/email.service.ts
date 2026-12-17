@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Resend } from 'resend';
 import * as nodemailer from 'nodemailer';
@@ -11,16 +11,27 @@ interface SendEmailParams {
 
 @Injectable()
 export class EmailService {
+  private readonly logger = new Logger(EmailService.name);
   private readonly from: string;
-  private readonly provider: 'resend' | 'smtp';
+  readonly provider: 'resend' | 'smtp' | 'log';
   private readonly resend?: Resend;
   private readonly transporter?: nodemailer.Transporter;
 
   constructor(config: ConfigService) {
-    this.from = config.getOrThrow('EMAIL_FROM');
-
     const resendKey = config.get<string>('RESEND_API_KEY');
     const smtpHost = config.get<string>('SMTP_HOST');
+
+    if (!smtpHost && !resendKey) {
+      // Self-host sem e-mail: nada é enviado e os links vão para o log da API.
+      this.provider = 'log';
+      this.from = config.get<string>('EMAIL_FROM') ?? 'finance@localhost';
+      this.logger.warn(
+        'E-mail não configurado (SMTP_HOST ou RESEND_API_KEY): os e-mails só aparecem neste log.',
+      );
+      return;
+    }
+
+    this.from = config.getOrThrow('EMAIL_FROM');
 
     if (smtpHost) {
       this.provider = 'smtp';
@@ -33,15 +44,21 @@ export class EmailService {
           pass: config.getOrThrow('SMTP_PASS'),
         },
       });
-    } else if (resendKey) {
+    } else {
       this.provider = 'resend';
       this.resend = new Resend(resendKey);
-    } else {
-      throw new Error('Email provider not configured: set SMTP_HOST or RESEND_API_KEY');
     }
   }
 
   async send(params: SendEmailParams): Promise<void> {
+    if (this.provider === 'log') {
+      const links = [...params.html.matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
+      this.logger.warn(
+        `E-mail não configurado. Para ${params.to}: "${params.subject}"` +
+          (links.length ? ` ${links.join(' ')}` : ''),
+      );
+      return;
+    }
     if (this.provider === 'smtp') {
       await this.transporter!.sendMail({
         from: this.from,

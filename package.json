@@ -20,6 +20,8 @@
     "test:e2e": "jest --config ./test/jest-e2e.json",
     "db:generate": "drizzle-kit generate",
     "db:push": "drizzle-kit push",
+    "db:migrate": "node dist/db/migrate.js",
+    "db:baseline": "node dist/db/baseline.js",
     "db:studio": "drizzle-kit studio",
     "seed": "ts-node -r tsconfig-paths/register src/scripts/seed.ts",
     "seed:admin": "ts-node -r tsconfig-paths/register src/db/seed-admin.ts",
@@ -30,7 +32,6 @@
     "mask:sensitive-data": "ts-node -r tsconfig-paths/register src/scripts/mask-sensitive-data.ts"
   },
   "dependencies": {
-    "@neondatabase/serverless": "^1.0.2",
     "@nestjs/common": "^11.0.1",
     "@nestjs/config": "^4.0.3",
     "@nestjs/core": "^11.0.1",
