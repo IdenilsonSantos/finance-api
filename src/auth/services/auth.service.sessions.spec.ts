@@ -72,6 +72,7 @@ describe('AuthService — sessões', () => {
       {} as any,
       db as any,
       jwt as any,
+      {} as any,
     );
   });
 

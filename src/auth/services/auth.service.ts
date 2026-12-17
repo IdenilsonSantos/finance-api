@@ -3,6 +3,7 @@ import {
   Inject,
   UnauthorizedException,
   ConflictException,
+  ForbiddenException,
   BadRequestException,
   NotFoundException,
   Logger,
@@ -17,6 +18,7 @@ import { IUserRepository } from '../../core/repositories/user.repository.interfa
 import { IWorkspaceRepository } from '../../core/repositories/workspace.repository.interface';
 import { IWorkspaceMemberRepository } from '../../core/repositories/workspace-member.repository.interface';
 import { IAuthTokenRepository } from '../../core/repositories/auth-token.repository.interface';
+import { IWorkspaceInviteRepository } from '../../core/repositories/workspace-invite.repository.interface';
 import { NotificationsService } from '../../notifications/services/notifications.service';
 import { UserEntity } from '../../core/entities/user.entity';
 import { DRIZZLE } from '../../db/database.module';
@@ -74,10 +76,20 @@ export class AuthService {
     private readonly notificationsService: NotificationsService,
     @Inject(DRIZZLE) private readonly db: NodePgDatabase<typeof schema>,
     private readonly jwtService: JwtService,
+    @Inject(IWorkspaceInviteRepository)
+    private readonly inviteRepository: IWorkspaceInviteRepository,
   ) {}
 
   async register(registerDto: RegisterDto, client: ClientInfo): Promise<AuthResult> {
     const { email, password, name } = registerDto;
+
+    // Self-host aberto na internet: SIGNUP_ENABLED=false deixa entrar só quem foi convidado.
+    if (
+      process.env.SIGNUP_ENABLED === 'false' &&
+      !(await this.inviteRepository.hasPendingForEmail(email))
+    ) {
+      throw new ForbiddenException('O cadastro está fechado nesta instalação. Peça um convite.');
+    }
 
     const existingUser = await this.userRepository.findByEmail(email);
     if (existingUser) {

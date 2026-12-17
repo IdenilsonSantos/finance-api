@@ -14,6 +14,8 @@ import { IWorkspaceMemberRepository } from '../core/repositories/workspace-membe
 import { DrizzleWorkspaceMemberRepository } from '../infrastructure/database/drizzle/repositories/drizzle-workspace-member.repository';
 import { IAuthTokenRepository } from '../core/repositories/auth-token.repository.interface';
 import { DrizzleAuthTokenRepository } from '../infrastructure/database/drizzle/repositories/drizzle-auth-token.repository';
+import { IWorkspaceInviteRepository } from '../core/repositories/workspace-invite.repository.interface';
+import { DrizzleWorkspaceInviteRepository } from '../infrastructure/database/drizzle/repositories/drizzle-workspace-invite.repository';
 import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
@@ -42,6 +44,10 @@ import { NotificationsModule } from '../notifications/notifications.module';
       useClass: DrizzleWorkspaceMemberRepository,
     },
     { provide: IAuthTokenRepository, useClass: DrizzleAuthTokenRepository },
+    {
+      provide: IWorkspaceInviteRepository,
+      useClass: DrizzleWorkspaceInviteRepository,
+    },
   ],
   exports: [
     AuthService,
