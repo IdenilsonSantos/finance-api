@@ -21,8 +21,23 @@ export const refreshToken = pgTable('refreshToken', {
   revoked: boolean('revoked').notNull().default(false),
   /** Quando foi revogado; distingue corrida entre abas de reuso de token roubado. */
   revokedAt: timestamp('revokedAt'),
+  /**
+   * Sessão (dispositivo) a que o token pertence. Mantido nas rotações; nulo em
+   * tokens criados antes das sessões existirem.
+   */
+  sessionId: uuid('sessionId'),
+  /** Início da sessão (primeiro login), copiado a cada rotação. */
+  sessionCreatedAt: timestamp('sessionCreatedAt'),
+  /** 'web' | 'ios' | 'android' */
+  platform: text('platform'),
+  /** Nome do aparelho informado pelo app (ex.: "iPhone de Maria"). */
+  deviceName: text('deviceName'),
+  lastUsedAt: timestamp('lastUsedAt'),
   createdAt: timestamp('createdAt').defaultNow().notNull(),
-});
+}, (t) => [
+  index('refreshToken_userId_idx').on(t.userId),
+  index('refreshToken_sessionId_idx').on(t.sessionId),
+]);
 
 export const authToken = pgTable('authToken', {
   id: uuid('id').primaryKey().defaultRandom(),

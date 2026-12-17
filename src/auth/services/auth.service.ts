@@ -10,8 +10,8 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import * as bcrypt from 'bcrypt';
-import { randomBytes, createHash } from 'crypto';
-import { eq, and, ne } from 'drizzle-orm';
+import { randomBytes, createHash, randomUUID } from 'crypto';
+import { eq, and, ne, or, isNull, gt, desc } from 'drizzle-orm';
 import { RegisterDto, LoginDto } from '../dto/auth.dto';
 import { IUserRepository } from '../../core/repositories/user.repository.interface';
 import { IWorkspaceRepository } from '../../core/repositories/workspace.repository.interface';
@@ -22,6 +22,7 @@ import { UserEntity } from '../../core/entities/user.entity';
 import { DRIZZLE } from '../../db/database.module';
 import * as schema from '../../db/schema';
 import { checkRefreshToken } from '../utils/refresh-token-check';
+import type { ClientInfo } from '../utils/client-info';
 
 const FRONTEND_URL = process.env.FRONTEND_URL ?? 'http://localhost:3000';
 
@@ -35,8 +36,28 @@ export interface AuthResponse {
   };
 }
 
+/** Login, cadastro e refresh: o controller decide se o refresh vai em cookie ou no corpo. */
+export interface AuthResult extends AuthResponse {
+  refresh_token: string;
+  session_id: string;
+}
+
+export interface SessionInfo {
+  id: string;
+  platform: string;
+  deviceName: string | null;
+  createdAt: Date;
+  lastUsedAt: Date | null;
+  expiresAt: Date;
+  current: boolean;
+}
+
 const REFRESH_TOKEN_COOKIE = 'refresh_token';
 const REFRESH_TOKEN_TTL_DAYS = 7;
+/** No app a validade renova a cada uso; 30 dias parado exige login de novo. */
+const MOBILE_REFRESH_TOKEN_TTL_DAYS = 30;
+
+const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 
 @Injectable()
 export class AuthService {
@@ -55,7 +76,7 @@ export class AuthService {
     private readonly jwtService: JwtService,
   ) {}
 
-  async register(registerDto: RegisterDto): Promise<AuthResponse> {
+  async register(registerDto: RegisterDto, client: ClientInfo): Promise<AuthResult> {
     const { email, password, name } = registerDto;
 
     const existingUser = await this.userRepository.findByEmail(email);
@@ -87,10 +108,10 @@ export class AuthService {
 
     this.sendVerificationEmail(newUser.id, newUser.email).catch(() => {});
 
-    return this.generateAccessToken(newUser);
+    return this.issueSession(newUser, client);
   }
 
-  async login(loginDto: LoginDto): Promise<AuthResponse> {
+  async login(loginDto: LoginDto, client: ClientInfo): Promise<AuthResult> {
     const { email, password } = loginDto;
 
     const user = await this.userRepository.findByEmail(email);
@@ -103,31 +124,48 @@ export class AuthService {
       throw new UnauthorizedException('Credenciais inválidas');
     }
 
-    return this.generateAccessToken(user);
+    return this.issueSession(user, client);
   }
 
-  async createRefreshToken(userId: string): Promise<string> {
+  /**
+   * Cria o refresh token de uma sessão e assina o access token com o id dela
+   * (`sid`). Sem `session`, abre uma sessão nova (login/cadastro); com ela,
+   * continua a mesma sessão (rotação no refresh).
+   */
+  private async issueSession(
+    user: UserEntity,
+    client: ClientInfo,
+    session?: { id: string; createdAt: Date },
+  ): Promise<AuthResult> {
+    const sessionId = session?.id ?? randomUUID();
+    const now = new Date();
+    const ttlDays = client.isMobile ? MOBILE_REFRESH_TOKEN_TTL_DAYS : REFRESH_TOKEN_TTL_DAYS;
+    const expiresAt = new Date(now.getTime() + ttlDays * 24 * 60 * 60 * 1000);
     const token = randomBytes(32).toString('hex');
-    const tokenHash = createHash('sha256').update(token).digest('hex');
-    const expiresAt = new Date();
-    expiresAt.setDate(expiresAt.getDate() + REFRESH_TOKEN_TTL_DAYS);
 
     await this.db.insert(schema.refreshToken).values({
-      userId,
-      tokenHash,
+      userId: user.id,
+      tokenHash: hashToken(token),
       expiresAt,
+      sessionId,
+      sessionCreatedAt: session?.createdAt ?? now,
+      platform: client.platform,
+      deviceName: client.deviceName,
+      lastUsedAt: now,
     });
 
-    return token;
+    return {
+      ...this.generateAccessToken(user, sessionId),
+      refresh_token: token,
+      session_id: sessionId,
+    };
   }
 
-  async refresh(token: string): Promise<AuthResponse> {
-    const tokenHash = createHash('sha256').update(token).digest('hex');
-
+  async refresh(token: string, client: ClientInfo): Promise<AuthResult> {
     const [record] = await this.db
       .select()
       .from(schema.refreshToken)
-      .where(eq(schema.refreshToken.tokenHash, tokenHash))
+      .where(eq(schema.refreshToken.tokenHash, hashToken(token)))
       .limit(1);
 
     const check = checkRefreshToken(record, new Date());
@@ -156,11 +194,67 @@ export class AuthService {
       throw new UnauthorizedException('Usuário não encontrado');
     }
 
-    return this.generateAccessToken(user);
+    // A plataforma é a da sessão original: um token emitido para a web não
+    // vira token de app (nem o contrário) só trocando o header.
+    const sessionClient: ClientInfo = {
+      platform: (record.platform as ClientInfo['platform'] | null) ?? client.platform,
+      isMobile: record.platform ? record.platform !== 'web' : client.isMobile,
+      deviceName: client.deviceName ?? record.deviceName,
+    };
+    return this.issueSession(user, sessionClient, {
+      // Tokens anteriores às sessões viram uma sessão nova a partir daqui.
+      id: record.sessionId ?? randomUUID(),
+      createdAt: record.sessionCreatedAt ?? record.createdAt,
+    });
+  }
+
+  /** Sessões ativas do usuário, uma por dispositivo, a mais recente primeiro. */
+  async listSessions(userId: string, currentSessionId?: string): Promise<SessionInfo[]> {
+    const rows = await this.db
+      .select()
+      .from(schema.refreshToken)
+      .where(
+        and(
+          eq(schema.refreshToken.userId, userId),
+          eq(schema.refreshToken.revoked, false),
+          gt(schema.refreshToken.expiresAt, new Date()),
+        ),
+      )
+      .orderBy(desc(schema.refreshToken.createdAt));
+
+    return rows.map((r) => {
+      const id = r.sessionId ?? r.id;
+      return {
+        id,
+        platform: r.platform ?? 'web',
+        deviceName: r.deviceName,
+        createdAt: r.sessionCreatedAt ?? r.createdAt,
+        lastUsedAt: r.lastUsedAt,
+        expiresAt: r.expiresAt,
+        current: !!currentSessionId && id === currentSessionId,
+      };
+    });
+  }
+
+  /** Encerra uma sessão do próprio usuário. Retorna false se ela não existe. */
+  async revokeSession(userId: string, sessionId: string): Promise<boolean> {
+    const rows = await this.db
+      .update(schema.refreshToken)
+      .set({ revoked: true, revokedAt: new Date() })
+      .where(
+        and(
+          eq(schema.refreshToken.userId, userId),
+          eq(schema.refreshToken.revoked, false),
+          // Tokens sem sessão aparecem na lista com o próprio id.
+          or(eq(schema.refreshToken.sessionId, sessionId), eq(schema.refreshToken.id, sessionId)),
+        ),
+      )
+      .returning({ id: schema.refreshToken.id });
+    return rows.length > 0;
   }
 
   async revokeRefreshToken(token: string): Promise<void> {
-    const tokenHash = createHash('sha256').update(token).digest('hex');
+    const tokenHash = hashToken(token);
 
     await this.db
       .update(schema.refreshToken)
@@ -172,16 +266,18 @@ export class AuthService {
 
   /**
    * Encerra todas as sessões do usuário (ex.: após trocar a senha). Se
-   * `keepToken` for informado, a sessão desse refresh token continua ativa.
+   * `keepSessionId` for informado, essa sessão continua ativa.
    */
-  async revokeAllRefreshTokens(userId: string, keepToken?: string): Promise<void> {
+  async revokeAllRefreshTokens(userId: string, keepSessionId?: string): Promise<void> {
     const conditions = [
       eq(schema.refreshToken.userId, userId),
       eq(schema.refreshToken.revoked, false),
     ];
-    if (keepToken) {
-      const keepHash = createHash('sha256').update(keepToken).digest('hex');
-      conditions.push(ne(schema.refreshToken.tokenHash, keepHash));
+    if (keepSessionId) {
+      // `ne` com NULL não casa: tokens sem sessão precisam entrar explicitamente.
+      conditions.push(
+        or(isNull(schema.refreshToken.sessionId), ne(schema.refreshToken.sessionId, keepSessionId))!,
+      );
     }
     await this.db
       .update(schema.refreshToken)
@@ -278,8 +374,8 @@ export class AuthService {
     await this.authTokenRepository.markUsed(record.id);
   }
 
-  private generateAccessToken(user: UserEntity): AuthResponse {
-    const payload = { sub: user.id, email: user.email };
+  private generateAccessToken(user: UserEntity, sessionId: string): AuthResponse {
+    const payload = { sub: user.id, email: user.email, sid: sessionId };
     return {
       access_token: this.jwtService.sign(payload),
       user: {

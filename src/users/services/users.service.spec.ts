@@ -90,9 +90,9 @@ describe('UsersService.update', () => {
       await service.update(
         USER_ID,
         { currentPassword: 'certa123', newPassword: 'novaSenha1' },
-        'refresh-atual',
+        'sessao-atual',
       );
-      expect(authService.revokeAllRefreshTokens).toHaveBeenCalledWith(USER_ID, 'refresh-atual');
+      expect(authService.revokeAllRefreshTokens).toHaveBeenCalledWith(USER_ID, 'sessao-atual');
     });
 
     it('só trocar o nome não encerra sessões', async () => {

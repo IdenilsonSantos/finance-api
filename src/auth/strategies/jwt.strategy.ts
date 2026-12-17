@@ -6,6 +6,8 @@ import { ConfigService } from '@nestjs/config';
 interface JwtPayload {
   sub: string;
   email: string;
+  /** Sessão (dispositivo); ausente em tokens emitidos antes das sessões. */
+  sid?: string;
 }
 
 @Injectable()
@@ -19,6 +21,11 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   validate(payload: JwtPayload) {
-    return { id: payload.sub, userId: payload.sub, email: payload.email };
+    return {
+      id: payload.sub,
+      userId: payload.sub,
+      email: payload.email,
+      sessionId: payload.sid,
+    };
   }
 }
