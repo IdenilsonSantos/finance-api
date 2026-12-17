@@ -34,3 +34,28 @@ describe('InvestmentAccountsService', () => {
     );
   });
 });
+
+describe('InvestmentAccountsService.openingShortfall', () => {
+  const shortfall = InvestmentAccountsService.openingShortfall;
+
+  it('cobre o resgate de dinheiro aplicado antes do histórico', () => {
+    expect(shortfall(0, [{ date: '2026-12-04', delta: -60000 }, { date: '2026-12-11', delta: 590 }], -59410)).toBe(60000);
+  });
+
+  it('não pede nada quando o saldo cobre todos os resgates', () => {
+    expect(shortfall(100000, [{ date: '2026-12-04', delta: -60000 }], 40000)).toBe(0);
+  });
+
+  it('usa o ponto mais baixo, não só o saldo final', () => {
+    // Resgata 500 em 01/12 e aplica 800 em 05/12: final positivo, mas furou no dia 01.
+    expect(shortfall(0, [{ date: '2026-12-05', delta: 80000 }, { date: '2026-12-01', delta: -50000 }], 30000)).toBe(50000);
+  });
+
+  it('no mesmo dia considera a aplicação antes do resgate', () => {
+    expect(shortfall(0, [{ date: '2026-12-01', delta: -50000 }, { date: '2026-12-01', delta: 50000 }], 0)).toBe(0);
+  });
+
+  it('também cobre saldo final negativo vindo de movimentos fora da sequência', () => {
+    expect(shortfall(0, [{ date: '2026-12-01', delta: 10000 }], -2000)).toBe(2000);
+  });
+});

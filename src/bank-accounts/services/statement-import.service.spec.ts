@@ -288,6 +288,56 @@ describe('StatementImportService', () => {
     expect(result.investmentAccountName).toBe('Investimentos · Conta Corrente');
   });
 
+  it('resgate de dinheiro aplicado antes do extrato lança saldo inicial no investimento', async () => {
+    // Caso real: RDB aplicado antes do período; o extrato só traz o resgate.
+    const file = statement({
+      start: '20261201000000',
+      end: '20261216235959',
+      transactions: [
+        { fitId: 'RES1', date: '20261204', amount: '600.00', memo: 'Resgate RDB' },
+        { fitId: 'APL1', date: '20261211', amount: '-5.90', memo: 'Aplicação RDB' },
+      ],
+    });
+
+    await service.importOFX(bankAccountId, workspaceId, file);
+
+    // Faltavam 600 no investimento para cobrir o resgate de 04/12.
+    expect(transactionRepository.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        bankAccountId: 'inv-1',
+        amount: 60000,
+        type: 'income',
+        category: 'adjustment',
+        date: '2026-12-04',
+      }),
+      db,
+    );
+    // Investimento: +600 (saldo inicial) - 600 + 5,90 = 5,90, nunca negativo.
+    expect(bankAccountRepository.updateBalance).toHaveBeenCalledWith('inv-1', 590, db);
+    // A conta corrente continua exatamente como no extrato.
+    expect(bankAccountRepository.updateBalance).toHaveBeenCalledWith(bankAccountId, 60000 - 590, db);
+  });
+
+  it('não lança saldo inicial quando o investimento já cobre o resgate', async () => {
+    investmentAccounts.findOrCreate.mockResolvedValue({ id: 'inv-1', name: 'Investimentos · Conta Corrente', balance: 100000 });
+    transactionRepository.sumBalanceByBankAccountUpToDate.mockImplementation(async (id: string) =>
+      id === 'inv-1' ? 100000 : 0,
+    );
+    const file = statement({
+      start: '20261201000000',
+      end: '20261216235959',
+      transactions: [{ fitId: 'RES1', date: '20261204', amount: '600.00', memo: 'Resgate RDB' }],
+    });
+
+    await service.importOFX(bankAccountId, workspaceId, file);
+
+    expect(transactionRepository.create).not.toHaveBeenCalledWith(
+      expect.objectContaining({ bankAccountId: 'inv-1' }),
+      expect.anything(),
+    );
+    expect(bankAccountRepository.updateBalance).toHaveBeenCalledWith('inv-1', -60000, db);
+  });
+
   it('pagamento de fatura vira transferência para o cartão cadastrado', async () => {
     bankAccountRepository.findAllByWorkspace = jest.fn().mockResolvedValue([
       { id: bankAccountId, name: 'Conta Corrente', type: 'checking', archivedAt: null },

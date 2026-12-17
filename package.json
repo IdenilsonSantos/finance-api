@@ -26,6 +26,7 @@
     "backfill:opening-balances": "ts-node -r tsconfig-paths/register src/scripts/backfill-opening-balances.ts",
     "convert:investment-movements": "ts-node -r tsconfig-paths/register src/scripts/convert-investment-movements.ts",
     "recategorize:imported": "ts-node -r tsconfig-paths/register src/scripts/recategorize-imported.ts",
+    "backfill:investment-opening": "ts-node -r tsconfig-paths/register src/scripts/backfill-investment-opening.ts",
     "mask:sensitive-data": "ts-node -r tsconfig-paths/register src/scripts/mask-sensitive-data.ts"
   },
   "dependencies": {
