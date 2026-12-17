@@ -1,5 +1,5 @@
-import { IsEmail, IsNotEmpty, IsString, MinLength } from 'class-validator';
-import { ApiProperty } from '@nestjs/swagger';
+import { IsEmail, IsNotEmpty, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class RegisterDto {
   @ApiProperty({ example: 'João Silva' })
@@ -50,4 +50,13 @@ export class VerifyEmailDto {
   @IsString()
   @IsNotEmpty()
   token!: string;
+}
+
+/** Só o app nativo manda o refresh token no corpo; a web usa o cookie. */
+export class RefreshTokenDto {
+  @ApiPropertyOptional({ description: 'Refresh token (apenas apps com x-client-platform)' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  refresh_token?: string;
 }

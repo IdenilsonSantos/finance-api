@@ -38,12 +38,12 @@ export class UsersService {
    * Atualiza o perfil. Trocar e-mail ou senha exige a senha atual: com só um
    * access token roubado não dá para mudar o e-mail e depois pedir reset de
    * senha para o endereço novo. O e-mail novo volta a ficar não verificado.
-   * Trocar a senha encerra as outras sessões (exceto `currentRefreshToken`).
+   * Trocar a senha encerra as outras sessões (exceto `currentSessionId`).
    */
   async update(
     id: string,
     updateUserDto: UpdateUserDto,
-    currentRefreshToken?: string,
+    currentSessionId?: string,
   ): Promise<UserWithoutPassword> {
     const { currentPassword, newPassword, email, ...fields } = updateUserDto;
     const payload: Partial<UserEntity> = { ...fields };
@@ -88,7 +88,7 @@ export class UsersService {
     }
 
     if (newPassword) {
-      await this.authService.revokeAllRefreshTokens(id, currentRefreshToken);
+      await this.authService.revokeAllRefreshTokens(id, currentSessionId);
     }
 
     if (newEmail) {

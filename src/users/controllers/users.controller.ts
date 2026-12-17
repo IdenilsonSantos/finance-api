@@ -1,5 +1,4 @@
-import { Controller, Patch, Body, UseGuards, Get, Req } from '@nestjs/common';
-import type { Request } from 'express';
+import { Controller, Patch, Body, UseGuards, Get } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { UsersService, UserWithoutPassword } from '../services/users.service';
 import { UpdateUserDto } from '../dto/update-user.dto';
@@ -32,14 +31,10 @@ export class UsersController {
   @ApiResponse({ status: 400, description: 'Validation error or wrong current password' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   async updateMe(
-    @GetUser() user: { userId: string },
+    @GetUser() user: { userId: string; sessionId?: string },
     @Body() updateUserDto: UpdateUserDto,
-    @Req() req: Request,
   ): Promise<UserWithoutPassword> {
-    // Mantém a sessão atual ao trocar a senha; as demais são encerradas.
-    const currentRefreshToken = (req.cookies as Record<string, string> | undefined)?.[
-      'refresh_token'
-    ];
-    return this.usersService.update(user.userId, updateUserDto, currentRefreshToken);
+    // Mantém a sessão atual (web ou app) ao trocar a senha; as demais são encerradas.
+    return this.usersService.update(user.userId, updateUserDto, user.sessionId);
   }
 }
