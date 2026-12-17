@@ -8,7 +8,7 @@ import cookieParser = require('cookie-parser');
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
-  // Atrás de proxy/load balancer (Render, Railway, Nginx...), sem isso
+  // Atrás de proxy/load balancer (Caddy, Nginx...), sem isso
   // req.ip é o IP do proxy e o rate limit atinge todos os usuários juntos.
   if (process.env.TRUST_PROXY) {
     const hops = Number(process.env.TRUST_PROXY);

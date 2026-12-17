@@ -28,7 +28,7 @@ para outro (abrir portas, instalar Docker) fica com a documentação do próprio
   `AI_*` comentadas); o Ollama entra quando a `feat/ai-statement-import` for juntada.
 - Instalador para leigos (script interativo, painel).
 - Mais de uma instância da API (o cron e o progresso do chat ficam em memória).
-- A migração dos dados do dono do Neon: vira um passo próprio depois, com ensaio e a regra de
+- A migração dos dados atuais do dono: vira um passo próprio depois, com ensaio e a regra de
   confirmar o destino antes de qualquer comando de banco.
 
 ## Anti-metas
@@ -80,7 +80,7 @@ Rede: `db` e `api` numa rede interna; só o `caddy` publica portas.
 1. **Migrações de verdade.** Hoje o schema é aplicado com `drizzle-kit push` e a pasta `drizzle/`
    está vazia. Gerar a migração base a partir do schema atual e aplicar no início com o migrator do
    `drizzle-orm` (não depende do `drizzle-kit` na imagem). Documentar como marcar a base como
-   aplicada num banco que veio de `push` (caso do Neon do dono).
+   aplicada num banco que veio de `push` (caso do banco atual do dono).
 2. **Seeds no início, idempotentes:** regras de categoria e notificações. O admin só é criado se
    `ADMIN_EMAIL` e `ADMIN_PASSWORD` estiverem definidos e ainda não existir.
 3. **E-mail opcional.** Hoje a API não sobe sem `SMTP_HOST` ou `RESEND_API_KEY`. Sem nenhum dos
@@ -144,7 +144,7 @@ o que fazer e manda para a documentação do provedor.
 
 ## Decisões do builder (tomadas por mim, a conferir)
 
-- Postgres 17. Dump do Neon restaura numa versão igual ou maior.
+- Postgres 17. Dump do banco atual restaura numa versão igual ou maior.
 - `FINANCE_VERSION=latest` por padrão; o README mostra como fixar uma versão.
 - Prefixo `/backend` (curto e sem colisão com rotas do Next).
 - O backup criptografa com `age` (uma chave pública no `.env`), mais simples que GPG.
