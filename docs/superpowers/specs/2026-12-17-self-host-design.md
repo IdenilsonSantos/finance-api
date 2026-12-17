@@ -120,6 +120,28 @@ relativo funciona; as rotas do servidor usam `API_URL`, lido em tempo de execuç
 O guia é o mesmo em qualquer máquina com Docker (Linux, macOS ou Windows com Docker Desktop) e
 em qualquer arquitetura (amd64 ou arm64).
 
+## Caminhos de instalação (pedido do dono)
+
+O guia não para em "rode o compose": para cada cenário dá o caminho inteiro, do zero ao finance
+aberto no navegador, com os comandos.
+
+| Caminho | Para quem | Passos |
+|---|---|---|
+| **1. No meu computador** | Quer testar ou usar só na própria máquina | Instalar Docker (Desktop no Windows/macOS, Engine no Linux) → clonar → `scripts/init-env.sh` → `docker compose up -d` → `http://localhost` |
+| **2. Num servidor, acesso só meu (Tailscale)** | Quer acessar do celular e de outros lugares sem nada público | Servidor Linux com SSH por chave → instalar Docker e Tailscale → clonar e configurar com `SITE_ADDRESS=:80` → `tailscale serve --bg 80` → abrir `https://<máquina>.<tailnet>.ts.net` nos aparelhos com Tailscale |
+| **3. Num servidor, com endereço público** | Quer um endereço na internet, para si ou para outras pessoas | Domínio próprio ou subdomínio gratuito (DuckDNS) apontando para o IP → liberar 80 e 443 no firewall da máquina e no painel do provedor → `SITE_ADDRESS=meu.endereco` → HTTPS automático → fechar o cadastro (`SIGNUP_ENABLED=false`) depois de criar a conta |
+
+Comum a todos, depois da instalação:
+- **Primeiro acesso:** criar a conta (ou o admin pelo `.env`).
+- **E-mail:** como ligar SMTP ou Resend, e onde achar os links no log sem e-mail.
+- **Atualizar** e **fixar versão**.
+- **Backup e restauração**, incluindo restaurar num servidor novo.
+- **Problemas comuns:** porta ocupada, Docker sem permissão no Linux, certificado que não sai
+  (DNS ou porta 80 fechada), arquitetura errada.
+
+Nada é específico de provedor: onde um passo depende dele ("liberar portas no painel"), o guia diz
+o que fazer e manda para a documentação do provedor.
+
 ## Decisões do builder (tomadas por mim, a conferir)
 
 - Postgres 17. Dump do Neon restaura numa versão igual ou maior.
