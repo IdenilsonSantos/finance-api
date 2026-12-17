@@ -6,6 +6,7 @@ import * as schema from '../db/schema';
 import { ADJUSTMENT_CATEGORY } from '../core/entities/transaction.entity';
 import { classifyInvestmentMovement } from '../core/utils/investments';
 import { InvestmentAccountsService } from '../bank-accounts/services/investment-accounts.service';
+import { maskSensitive } from '../core/utils/sensitive-data';
 
 /**
  * Aplicações e resgates importados antes da importação reconhecê-los ficaram
@@ -91,7 +92,7 @@ async function main() {
         fromAccountId: isDeposit ? account.id : investment.id,
         toAccountId: isDeposit ? investment.id : account.id,
         amount: tx.amount,
-        description: tx.description,
+        description: maskSensitive(tx.description),
         date: tx.date,
         externalId: tx.externalId,
       });

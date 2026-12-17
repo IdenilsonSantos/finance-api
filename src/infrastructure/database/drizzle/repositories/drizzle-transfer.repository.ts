@@ -1,3 +1,4 @@
+import { withMaskedDescription } from '../../../../core/utils/sensitive-data';
 import { Injectable, Inject } from '@nestjs/common';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { eq, and, gte, lte, or, count, SQL, desc } from 'drizzle-orm';
@@ -74,7 +75,7 @@ export class DrizzleTransferRepository implements ITransferRepository {
     const db = trx || this.db;
     const [result] = await db
       .insert(schema.transfer)
-      .values(data as typeof schema.transfer.$inferInsert)
+      .values(withMaskedDescription(data) as typeof schema.transfer.$inferInsert)
       .returning();
     return new TransferEntity(result);
   }
@@ -88,7 +89,7 @@ export class DrizzleTransferRepository implements ITransferRepository {
     const db = trx || this.db;
     const [result] = await db
       .update(schema.transfer)
-      .set({ ...data, updatedAt: new Date() })
+      .set({ ...withMaskedDescription(data), updatedAt: new Date() })
       .where(and(eq(schema.transfer.id, id), eq(schema.transfer.workspaceId, workspaceId)))
       .returning();
     return new TransferEntity(result);

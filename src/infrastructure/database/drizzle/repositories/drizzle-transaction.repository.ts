@@ -1,3 +1,4 @@
+import { withMaskedDescription } from '../../../../core/utils/sensitive-data';
 import { Injectable, Inject } from '@nestjs/common';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { eq, and, gte, lte, lt, count, inArray, isNotNull, ilike, or, sql, SQL, asc, desc, notInArray } from 'drizzle-orm';
@@ -164,7 +165,7 @@ export class DrizzleTransactionRepository implements ITransactionRepository {
     const db = trx || this.db;
     const [result] = await db
       .insert(schema.transaction)
-      .values(data as typeof schema.transaction.$inferInsert)
+      .values(withMaskedDescription(data) as typeof schema.transaction.$inferInsert)
       .returning();
     return new TransactionEntity(result);
   }
@@ -173,7 +174,7 @@ export class DrizzleTransactionRepository implements ITransactionRepository {
     const db = trx || this.db;
     const [result] = await db
       .update(schema.transaction)
-      .set({ ...data, updatedAt: new Date() })
+      .set({ ...withMaskedDescription(data), updatedAt: new Date() })
       .where(
         and(
           eq(schema.transaction.id, id),
