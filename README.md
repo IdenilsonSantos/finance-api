@@ -294,7 +294,8 @@ Rodar de novo não faz nada ("already").
 | `bind: address already in use` ao subir | Outra coisa usa a porta 80 ou 443 | Troque `HTTP_PORT`/`HTTPS_PORT` e ajuste `PUBLIC_URL` |
 | `permission denied ... docker.sock` no Linux | Seu usuário não está no grupo `docker` | `sudo usermod -aG docker $USER` e entre de novo |
 | Certificado HTTPS não sai (caminho 3) | DNS ainda não aponta para o servidor, ou a porta 80 está fechada | Confira com `ping seudominio`, libere a 80 e veja `docker compose logs caddy` |
-| Desloga sozinho depois de uns minutos | Acesso por http fora do localhost com `COOKIE_SECURE=true` | Use HTTPS (caminhos 2 e 3) ou `COOKIE_SECURE=false` |
+| Desloga sozinho uns 15 minutos depois de entrar | Limitação conhecida desta versão: a sessão do site não renova o acesso | Entre de novo. A correção está a caminho |
+| Desloga a cada recarga, acessando por http fora do localhost | Cookie seguro exige HTTPS | Use HTTPS (caminhos 2 e 3) ou `COOKIE_SECURE=false` |
 | `api` fica `unhealthy` | Erro ao subir (banco antigo, variável faltando) | `docker compose logs api`; banco antigo: veja a seção acima |
 | `exec format error` | Imagem de outra arquitetura | Use uma versão publicada (`FINANCE_VERSION`); as imagens saem para amd64 e arm64 |
 | Notificações não chegam em tempo real | Algo entre o navegador e o Caddy bloqueando websocket | Confira se nenhum proxy extra na frente do Caddy remove o `Upgrade` |
@@ -347,7 +348,14 @@ deploy/                    Caddyfile, entrypoint da API e serviço de backup
 scripts/init-env.sh        gera o .env do self-host
 ```
 
-### Imagens publicadas
+### Imagens publicadas e versões
 
 O workflow `Image` roda os testes e publica `ghcr.io/idenilsonsantos/finance-api` para amd64 e
 arm64 a cada push na `main` (`latest`) e a cada tag `v*` (`1.2.3` e `1.2`).
+
+Para quem mantém o projeto:
+- Na primeira publicação, os pacotes no GitHub nascem privados e `docker compose pull` dá
+  `denied` para todo mundo. Em **Packages** de cada repositório (`finance-api` e `finance-app`),
+  abra **Package settings** e mude a visibilidade para **Public**. É uma vez só.
+- `FINANCE_VERSION` vale para as duas imagens. Ao lançar uma versão, crie a mesma tag
+  (`v1.2.3`) nos dois repositórios.
