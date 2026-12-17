@@ -20,6 +20,8 @@
     "test:e2e": "jest --config ./test/jest-e2e.json",
     "db:generate": "drizzle-kit generate",
     "db:push": "drizzle-kit push",
+    "db:migrate": "node dist/db/migrate.js",
+    "db:baseline": "node dist/db/baseline.js",
     "db:studio": "drizzle-kit studio",
     "seed": "ts-node -r tsconfig-paths/register src/scripts/seed.ts",
     "seed:admin": "ts-node -r tsconfig-paths/register src/db/seed-admin.ts",

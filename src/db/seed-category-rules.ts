@@ -1,4 +1,5 @@
-import { drizzle } from 'drizzle-orm/node-postgres';
+import { drizzle, NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { count } from 'drizzle-orm';
 import { Pool } from 'pg';
 import * as dotenv from 'dotenv';
 import * as schema from './schema';
@@ -111,18 +112,28 @@ const RULES: { category: string; keywords: string[] }[] = [
   },
 ];
 
-async function main() {
-  const pool = new Pool({ connectionString: process.env.DATABASE_URL });
-  const db = drizzle(pool, { schema });
+/**
+ * Regras padrão de categorização. Só insere com a tabela vazia: a tabela não tem
+ * chave única e o seed roda a cada subida da API no self-host.
+ */
+export async function seedCategoryRules(db: NodePgDatabase<typeof schema>): Promise<number> {
+  const [{ n }] = await db.select({ n: count() }).from(schema.categoryRule);
+  if (Number(n) > 0) return 0;
 
   const rows = RULES.flatMap(({ category, keywords }) =>
     keywords.map((keyword) => ({ category, keyword })),
   );
+  await db.insert(schema.categoryRule).values(rows);
+  return rows.length;
+}
 
-  await db.insert(schema.categoryRule).values(rows).onConflictDoNothing();
-
-  console.log(`Inserted ${rows.length} category rules.`);
+async function main() {
+  const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+  const inserted = await seedCategoryRules(drizzle(pool, { schema }));
+  console.log(`Inserted ${inserted} category rules.`);
   await pool.end();
 }
 
-main().catch(console.error);
+if (require.main === module) {
+  main().catch(console.error);
+}
