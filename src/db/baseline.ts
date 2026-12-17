@@ -22,7 +22,7 @@ export async function baseline(db: Queryable): Promise<'marked' | 'already' | 'n
   await db.query(
     'create table if not exists drizzle.__drizzle_migrations (id serial primary key, hash text not null, created_at bigint)',
   );
-  const found = await db.query('select 1 from drizzle.__drizzle_migrations where hash = $1', [base.hash]);
+  const found = await db.query('select 1 from drizzle.__drizzle_migrations where created_at = $1', [base.folderMillis]);
   if (found.rows.length > 0) return 'already';
 
   await db.query(
