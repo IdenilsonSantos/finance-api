@@ -48,11 +48,14 @@ export class DrizzleWorkspaceInviteRepository implements IWorkspaceInviteReposit
     return result ? new WorkspaceInviteEntity(result) : null;
   }
 
-  async markAccepted(id: string): Promise<void> {
-    await this.db
+  async markAccepted(id: string, trx?: any): Promise<boolean> {
+    const db = (trx ?? this.db) as NodePgDatabase<typeof schema>;
+    const rows = await db
       .update(schema.workspaceInvite)
       .set({ acceptedAt: new Date() })
-      .where(eq(schema.workspaceInvite.id, id));
+      .where(and(eq(schema.workspaceInvite.id, id), isNull(schema.workspaceInvite.acceptedAt)))
+      .returning({ id: schema.workspaceInvite.id });
+    return rows.length > 0;
   }
 
   async delete(id: string): Promise<void> {
