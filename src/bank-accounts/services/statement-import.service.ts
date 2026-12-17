@@ -13,7 +13,7 @@ import { IBankAccountRepository } from '../../core/repositories/bank-account.rep
 import { ITransactionRepository } from '../../core/repositories/transaction.repository.interface';
 import { DRIZZLE } from '../../db/database.module';
 import * as schema from '../../db/schema';
-import { OWN_TRANSFER_CATEGORY, TransactionEntity, balanceEffect } from '../../core/entities/transaction.entity';
+import { ADJUSTMENT_CATEGORY, OWN_TRANSFER_CATEGORY, TransactionEntity, balanceEffect } from '../../core/entities/transaction.entity';
 import { assertAccountActive } from '../../core/utils/accounts';
 import { classifyInvestmentMovement } from '../../core/utils/investments';
 import { isCardBillPayment, pickCardForPayment } from '../../core/utils/card-payments';
@@ -395,6 +395,7 @@ export class StatementImportService {
     await this.db.transaction(async (trx) => {
       let totalDelta = 0;
       let investmentDelta = 0;
+      const investmentMovements: { date: string; delta: number }[] = [];
       const investment =
         movements.size > 0 && sourceAccount
           ? await this.investmentAccounts.findOrCreate(sourceAccount, trx)
@@ -439,6 +440,7 @@ export class StatementImportService {
           );
           totalDelta += isDeposit ? -t.amountInCents : t.amountInCents;
           investmentDelta += isDeposit ? t.amountInCents : -t.amountInCents;
+          investmentMovements.push({ date: t.date, delta: isDeposit ? t.amountInCents : -t.amountInCents });
           continue;
         }
 
@@ -458,6 +460,35 @@ export class StatementImportService {
           trx,
         );
         totalDelta += t.type === 'income' ? t.amountInCents : -t.amountInCents;
+      }
+
+      if (investment && investmentMovements.length > 0) {
+        const firstDate = investmentMovements.reduce((d, m) => (m.date < d ? m.date : d), investmentMovements[0].date);
+        const opening = await this.transactionRepository.sumBalanceByBankAccountUpToDate(
+          investment.id,
+          toISODate(addDays(parseISODate(firstDate), -1)),
+        );
+        const shortfall = InvestmentAccountsService.openingShortfall(
+          opening,
+          investmentMovements,
+          (investment.balance ?? 0) + investmentDelta,
+        );
+        if (shortfall > 0) {
+          await this.transactionRepository.create(
+            {
+              workspaceId,
+              bankAccountId: investment.id,
+              amount: shortfall,
+              type: 'income',
+              description: 'Saldo inicial (aplicado antes do extrato)',
+              category: ADJUSTMENT_CATEGORY,
+              date: firstDate,
+              externalId: null,
+            },
+            trx,
+          );
+          investmentDelta += shortfall;
+        }
       }
 
       if (investment && investmentDelta !== 0) {
