@@ -1,0 +1,16 @@
+# SITE_ADDRESS vem do .env:
+#   :80                  -> HTTP (no próprio PC ou atrás do Tailscale)
+#   finance.exemplo.com  -> HTTPS automático (Let's Encrypt)
+{$SITE_ADDRESS::80} {
+	encode zstd gzip
+
+	# API (NestJS): /backend/api/... e o socket em /backend/socket.io
+	handle_path /backend/* {
+		reverse_proxy api:3001
+	}
+
+	# Todo o resto é o app (Next)
+	handle {
+		reverse_proxy app:3000
+	}
+}
