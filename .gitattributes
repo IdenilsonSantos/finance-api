@@ -1,1 +1,4 @@
 drizzle/** text eol=lf
+deploy/*.sh text eol=lf
+deploy/**/*.sh text eol=lf
+scripts/*.sh text eol=lf
