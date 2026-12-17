@@ -5,6 +5,7 @@ import {
   ConflictException,
   BadRequestException,
   NotFoundException,
+  Logger,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
@@ -20,6 +21,7 @@ import { NotificationsService } from '../../notifications/services/notifications
 import { UserEntity } from '../../core/entities/user.entity';
 import { DRIZZLE } from '../../db/database.module';
 import * as schema from '../../db/schema';
+import { checkRefreshToken } from '../utils/refresh-token-check';
 
 const FRONTEND_URL = process.env.FRONTEND_URL ?? 'http://localhost:3000';
 
@@ -38,6 +40,8 @@ const REFRESH_TOKEN_TTL_DAYS = 7;
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     @Inject(IUserRepository) private readonly userRepository: IUserRepository,
     @Inject(IWorkspaceRepository)
@@ -123,23 +127,29 @@ export class AuthService {
     const [record] = await this.db
       .select()
       .from(schema.refreshToken)
-      .where(
-        and(
-          eq(schema.refreshToken.tokenHash, tokenHash),
-          eq(schema.refreshToken.revoked, false),
-        ),
-      )
+      .where(eq(schema.refreshToken.tokenHash, tokenHash))
       .limit(1);
 
-    if (!record || record.expiresAt < new Date()) {
+    const check = checkRefreshToken(record, new Date());
+    if (check === 'reused') {
+      // Token já rotacionado voltou: alguém tem uma cópia. Encerra tudo.
+      this.logger.warn(`Reuso de refresh token detectado; sessões do usuário ${record.userId} encerradas`);
+      await this.revokeAllRefreshTokens(record.userId);
+    }
+    if (check !== 'valid') {
       throw new UnauthorizedException('Refresh token inválido ou expirado');
     }
 
-    // Token rotation: revoga o atual
-    await this.db
+    // Rotação: revoga o atual só se ainda estiver ativo. Se outra requisição
+    // rotacionou no meio do caminho, esta perde a corrida.
+    const rotated = await this.db
       .update(schema.refreshToken)
-      .set({ revoked: true })
-      .where(eq(schema.refreshToken.id, record.id));
+      .set({ revoked: true, revokedAt: new Date() })
+      .where(and(eq(schema.refreshToken.id, record.id), eq(schema.refreshToken.revoked, false)))
+      .returning({ id: schema.refreshToken.id });
+    if (rotated.length === 0) {
+      throw new UnauthorizedException('Refresh token inválido ou expirado');
+    }
 
     const user = await this.userRepository.findById(record.userId);
     if (!user) {
@@ -154,8 +164,10 @@ export class AuthService {
 
     await this.db
       .update(schema.refreshToken)
-      .set({ revoked: true })
-      .where(eq(schema.refreshToken.tokenHash, tokenHash));
+      .set({ revoked: true, revokedAt: new Date() })
+      .where(
+        and(eq(schema.refreshToken.tokenHash, tokenHash), eq(schema.refreshToken.revoked, false)),
+      );
   }
 
   /**
@@ -173,7 +185,7 @@ export class AuthService {
     }
     await this.db
       .update(schema.refreshToken)
-      .set({ revoked: true })
+      .set({ revoked: true, revokedAt: new Date() })
       .where(and(...conditions));
   }
 
@@ -232,7 +244,10 @@ export class AuthService {
 
     await this.db.transaction(async (trx) => {
       await trx.update(schema.user).set({ password: hashedPassword }).where(eq(schema.user.id, record.userId));
-      await trx.update(schema.refreshToken).set({ revoked: true }).where(eq(schema.refreshToken.userId, record.userId));
+      await trx
+        .update(schema.refreshToken)
+        .set({ revoked: true, revokedAt: new Date() })
+        .where(and(eq(schema.refreshToken.userId, record.userId), eq(schema.refreshToken.revoked, false)));
     });
 
     await this.authTokenRepository.markUsed(record.id);
