@@ -4,10 +4,13 @@ Parte do [brief](2026-12-17-self-host-brief.md) e das decisões tomadas com o do
 
 ## Intenção
 
-Qualquer pessoa que já usa Docker e terminal sobe o finance no próprio servidor com
-`docker compose up -d`. Cada um tem a sua cópia e os seus dados, e nada passa por serviço de
-terceiro que a pessoa não tenha ligado. O dono é o primeiro usuário: vai rodar tudo numa VM ARM
-gratuita do Oracle Cloud e acessar pela rede privada do Tailscale.
+Qualquer pessoa que já usa Docker e terminal sobe o finance onde quiser, com
+`docker compose up -d`: no próprio PC, num servidor em casa ou num VPS de qualquer provedor.
+Cada um tem a sua cópia e os seus dados, e nada passa por serviço de terceiro que a pessoa não
+tenha ligado.
+
+A documentação e o código não citam nem pressupõem provedor de nuvem. O que muda de um lugar
+para outro (abrir portas, instalar Docker) fica com a documentação do próprio provedor.
 
 ## Metas
 
@@ -41,7 +44,7 @@ gratuita do Oracle Cloud e acessar pela rede privada do Tailscale.
 |---|---|---|
 | **A. Mesma origem, API em `/backend` (escolhida)** | O Caddy manda `/backend/*` para a API (tirando o prefixo) e o resto para o Next. O navegador chama `/backend/api/...` (endereço relativo, gravado no build). | Sem CORS nem cookie entre origens, um só endereço (bom para o Tailscale, que dá um nome por máquina). Exige mudar o caminho do socket no app. |
 | B. Subdomínios `app.` e `api.` | Dois nomes no Caddy, URL da API injetada em tempo de execução. | Precisa de domínio com subdomínios: não funciona com Tailscale nem DuckDNS simples. |
-| C. Portas diferentes (443 e 8443) | Mesmo nome, API noutra porta, URL injetada em tempo de execução. | Duas portas no firewall do Oracle e no Tailscale, CORS continua. |
+| C. Portas diferentes (443 e 8443) | Mesmo nome, API noutra porta, URL injetada em tempo de execução. | Duas portas no firewall e no Tailscale, CORS continua. |
 
 Descartada: usar `/api` para os dois, porque o Next já usa `/api/auth/*` (next-auth e rotas
 próprias) e a API Nest também tem `/api/auth/*`.
@@ -67,8 +70,8 @@ Serviços do `docker-compose.yml` (raiz do `finance-api`):
 | `db` | `pgvector/pgvector:pg17` | Volume `db-data`. Sem porta publicada. Healthcheck `pg_isready`. |
 | `api` | `ghcr.io/<dono>/finance-api:${FINANCE_VERSION:-latest}` | Ao subir: roda as migrações e os seeds idempotentes, depois `node dist/main`. `TRUST_PROXY=1`. Healthcheck em `GET /api`. |
 | `app` | `ghcr.io/<dono>/finance-app:${FINANCE_VERSION:-latest}` | Next `standalone`. `AUTH_SECRET`, `AUTH_TRUST_HOST=true`, `API_URL=http://api:3001/api`. |
-| `caddy` | `caddy:2` | `SITE_ADDRESS` do `.env`: domínio → HTTPS automático; `:80` → HTTP (para Tailscale ou localhost). Volumes para certificados. |
-| `backup` | imagem pequena própria (postgres-client + cron) | `pg_dump` diário em `./backups`, guarda `BACKUP_KEEP_DAYS` (padrão 14). Opcional: criptografa com `age` e envia para um bucket S3-compatível (Oracle Object Storage, B2, R2…). |
+| `caddy` | `caddy:2` | `SITE_ADDRESS` do `.env`: domínio → HTTPS automático; `:80` → HTTP (para Tailscale ou localhost). `HTTP_PORT`/`HTTPS_PORT` trocam as portas publicadas (no PC a 80 pode estar ocupada). Volumes para certificados. |
+| `backup` | imagem pequena própria (postgres-client + cron) | `pg_dump` diário em `./backups`, guarda `BACKUP_KEEP_DAYS` (padrão 14). Opcional: criptografa com `age` e envia para um bucket S3-compatível, de qualquer provedor. |
 
 Rede: `db` e `api` numa rede interna; só o `caddy` publica portas.
 
@@ -110,12 +113,12 @@ relativo funciona; as rotas do servidor usam `API_URL`, lido em tempo de execuç
 
 | Modo | `SITE_ADDRESS` | Como |
 |---|---|---|
-| Só no computador | `:80` | `http://localhost` |
-| Rede privada (Tailscale) | `:80`, com o Caddy só em `127.0.0.1` | `tailscale serve --bg 80` no servidor; HTTPS em `https://<máquina>.<tailnet>.ts.net` |
-| Domínio ou DuckDNS | `finance.exemplo.com` | DNS apontando para o servidor, portas 80 e 443 abertas |
+| No próprio PC | `:80` | `http://localhost`. Nada exposto. |
+| Rede privada (Tailscale) | `:80`, com o Caddy só em `127.0.0.1` | `tailscale serve --bg 80` na máquina; HTTPS em `https://<máquina>.<tailnet>.ts.net` |
+| Domínio ou DuckDNS | `finance.exemplo.com` | DNS apontando para a máquina, portas 80 e 443 abertas |
 
-O guia tem uma seção para a VM ARM gratuita do Oracle (abrir portas na security list e no
-`iptables` da imagem Ubuntu, instalar Docker e Tailscale).
+O guia é o mesmo em qualquer máquina com Docker (Linux, macOS ou Windows com Docker Desktop) e
+em qualquer arquitetura (amd64 ou arm64).
 
 ## Decisões do builder (tomadas por mim, a conferir)
 
