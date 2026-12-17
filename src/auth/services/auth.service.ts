@@ -10,7 +10,7 @@ import { JwtService } from '@nestjs/jwt';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import * as bcrypt from 'bcrypt';
 import { randomBytes, createHash } from 'crypto';
-import { eq, and } from 'drizzle-orm';
+import { eq, and, ne } from 'drizzle-orm';
 import { RegisterDto, LoginDto } from '../dto/auth.dto';
 import { IUserRepository } from '../../core/repositories/user.repository.interface';
 import { IWorkspaceRepository } from '../../core/repositories/workspace.repository.interface';
@@ -156,6 +156,25 @@ export class AuthService {
       .update(schema.refreshToken)
       .set({ revoked: true })
       .where(eq(schema.refreshToken.tokenHash, tokenHash));
+  }
+
+  /**
+   * Encerra todas as sessões do usuário (ex.: após trocar a senha). Se
+   * `keepToken` for informado, a sessão desse refresh token continua ativa.
+   */
+  async revokeAllRefreshTokens(userId: string, keepToken?: string): Promise<void> {
+    const conditions = [
+      eq(schema.refreshToken.userId, userId),
+      eq(schema.refreshToken.revoked, false),
+    ];
+    if (keepToken) {
+      const keepHash = createHash('sha256').update(keepToken).digest('hex');
+      conditions.push(ne(schema.refreshToken.tokenHash, keepHash));
+    }
+    await this.db
+      .update(schema.refreshToken)
+      .set({ revoked: true })
+      .where(and(...conditions));
   }
 
   getCookieOptions() {
