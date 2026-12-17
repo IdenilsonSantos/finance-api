@@ -1,6 +1,6 @@
 import { Injectable, Inject } from '@nestjs/common';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import { and, eq, gt, isNull } from 'drizzle-orm';
+import { and, eq, gt, isNull, sql } from 'drizzle-orm';
 import { DRIZZLE } from '../../../../db/database.module';
 import * as schema from '../../../../db/schema';
 import { WorkspaceInviteEntity } from '../../../../core/entities/workspace-invite.entity';
@@ -52,7 +52,8 @@ export class DrizzleWorkspaceInviteRepository implements IWorkspaceInviteReposit
     const result = await this.db.query.workspaceInvite.findFirst({
       columns: { id: true },
       where: and(
-        eq(schema.workspaceInvite.invitedEmail, email),
+        // O convite guarda o e-mail como foi digitado; o aceite já compara sem caixa.
+        sql`lower(${schema.workspaceInvite.invitedEmail}) = lower(${email})`,
         isNull(schema.workspaceInvite.acceptedAt),
         gt(schema.workspaceInvite.expiresAt, new Date()),
       ),

@@ -2,6 +2,8 @@
 # Faz um dump do banco em /backups, apaga os antigos e, se configurado,
 # envia uma cópia criptografada para um bucket compatível com S3.
 set -eu
+# O dump é o banco inteiro: só o dono lê.
+umask 077
 [ -f /etc/backup.env ] && . /etc/backup.env
 
 stamp=$(date +%Y%m%d-%H%M%S)
