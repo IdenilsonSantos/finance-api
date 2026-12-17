@@ -49,7 +49,7 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
     networks: [internal, edge]
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3001/api >/dev/null || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3001/api/health >/dev/null || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 30
