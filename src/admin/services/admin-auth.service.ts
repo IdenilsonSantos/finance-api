@@ -8,6 +8,7 @@ import type { CookieOptions } from 'express';
 import { DRIZZLE } from '../../db/database.module';
 import * as schema from '../../db/schema';
 import { AdminLoginDto } from '../dto/admin.dto';
+import { cookieSecurity } from '../../core/utils/cookie-security';
 
 const ADMIN_COOKIE_NAME = 'admin_token';
 
@@ -45,22 +46,18 @@ export class AdminAuthService {
   }
 
   getCookieOptions(): CookieOptions {
-    const isProd = this.configService.get('NODE_ENV') === 'production';
     return {
       httpOnly: true,
-      secure: isProd,
-      sameSite: isProd ? 'none' : 'lax',
+      ...cookieSecurity(),
       maxAge: 8 * 60 * 60 * 1000,
       path: '/',
     };
   }
 
   getClearCookieOptions(): CookieOptions {
-    const isProd = this.configService.get('NODE_ENV') === 'production';
     return {
       httpOnly: true,
-      secure: isProd,
-      sameSite: isProd ? 'none' : 'lax',
+      ...cookieSecurity(),
       path: '/',
     };
   }
